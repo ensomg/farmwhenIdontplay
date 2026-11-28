@@ -35,6 +35,22 @@
   <div class="app rv"><div class="bar"><i></i><i></i><i></i></div><img src="screenshot.jpg" width="800" height="500" alt="farmwhenIdontplay main window showing farming status, selected games and weekly stats" style="display:block;width:100%;height:auto"></div>
 </header>
 
+<section id="watch" style="padding-top:20px"><div class="wrap">
+  <div class="rv" style="text-align:center"><div class="k">Watch</div><h2>See it in 18 seconds.</h2></div>
+  <div class="player rv" id="player">
+    <video src="brag.mp4" poster="brag.jpg" preload="metadata" playsinline loop></video>
+    <button class="big" aria-label="Play video"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button>
+    <div class="ctl">
+      <button class="pp" aria-label="Play/Pause">▶</button>
+      <span class="t">0:00</span>
+      <input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek">
+      <span class="d">0:00</span>
+      <button class="mu" aria-label="Mute">🔊</button>
+      <button class="fs" aria-label="Fullscreen">⛶</button>
+    </div>
+  </div>
+</div></section>
+
 <section id="features"><div class="wrap">
   <div class="rv"><div class="k">Features</div><h2>Everything you need.<br>Nothing you don't.</h2><p class="lead">Built natively in Rust with an embedded WebView UI — no Electron, no background bloat.</p></div>
   <div class="grid">

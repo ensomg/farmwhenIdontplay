@@ -87,10 +87,6 @@ vendor/     Vendored steam-vent
 
 Issues and PRs are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). New translations are especially appreciated (`i18n/`).
 
-## Disclaimer
-
-> ⚠️ Hour boosting and bulk free-package activation may violate the **Steam Subscriber Agreement**. Use at your own risk. This project is not affiliated with or endorsed by Valve Corporation.
-
 ## License
 
 [MIT](LICENSE)

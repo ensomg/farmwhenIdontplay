@@ -372,7 +372,6 @@ export default function Page() {
                     <p className="sub" style={{ marginBottom: 12 }}>{t('Shown on your profile as “In non-Steam game: …”. Leave empty to hide.')}</p>
                     <div className="row"><input type="text" style={{ flex: 1, width: 'auto' }} value={name} placeholder={t('e.g. Server maintenance')} onChange={e => setName(e.target.value)} />
                       <button className="btn blue" onClick={() => { send({ c: 'settings', v: { name } }); note('Custom name saved'); }}>{t('Save')}</button></div>
-                    <p className="sub" style={{ marginTop: 14 }}>{t('Warning: hour boosting and bulk free packages may violate the Steam Subscriber Agreement. Use at your own risk.')}</p>
                   </div>
                   <div className="card">
                     <div className="lbl">{t('Activity')}</div>

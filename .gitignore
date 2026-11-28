@@ -7,3 +7,4 @@ web/out
 web/*.tsbuildinfo
 installer/out
 /dist
+brag-output

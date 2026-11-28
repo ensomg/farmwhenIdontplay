@@ -250,7 +250,8 @@
 "Remove": "Kaldır",
 "Account connected: {account}": "Hesap bağlandı: {account}",
 "Account {account} could not connect: {e}": "{account} hesabı bağlanamadı: {e}",
-"Account {account} disconnected": "{account} hesabının bağlantısı kesildi"
+"Account {account} disconnected": "{account} hesabının bağlantısı kesildi",
+"Friend request failed ({n}/{total}): {s} — {e}": "Arkadaş isteği başarısız ({n}/{total}): {s} — {e}"
 },
 "ar": {
 "Standby": "في الانتظار",
@@ -503,7 +504,8 @@
 "Remove": "إزالة",
 "Account connected: {account}": "تم ربط الحساب: {account}",
 "Account {account} could not connect: {e}": "تعذّر ربط الحساب {account}: {e}",
-"Account {account} disconnected": "تم قطع اتصال الحساب {account}"
+"Account {account} disconnected": "تم قطع اتصال الحساب {account}",
+"Friend request failed ({n}/{total}): {s} — {e}": "فشل طلب الصداقة ({n}/{total}): {s} — {e}"
 },
 "es": {
 "Standby": "En espera",
@@ -756,7 +758,8 @@
 "Remove": "Quitar",
 "Account connected: {account}": "Cuenta conectada: {account}",
 "Account {account} could not connect: {e}": "No se pudo conectar la cuenta {account}: {e}",
-"Account {account} disconnected": "Cuenta {account} desconectada"
+"Account {account} disconnected": "Cuenta {account} desconectada",
+"Friend request failed ({n}/{total}): {s} — {e}": "Falló la solicitud de amistad ({n}/{total}): {s} — {e}"
 },
 "fr": {
 "Standby": "En veille",
@@ -1009,7 +1012,8 @@
 "Remove": "Retirer",
 "Account connected: {account}": "Compte connecté : {account}",
 "Account {account} could not connect: {e}": "Impossible de connecter le compte {account} : {e}",
-"Account {account} disconnected": "Compte {account} déconnecté"
+"Account {account} disconnected": "Compte {account} déconnecté",
+"Friend request failed ({n}/{total}): {s} — {e}": "Échec de la demande d'ami ({n}/{total}) : {s} — {e}"
 },
 "de": {
 "Standby": "Bereitschaft",
@@ -1262,7 +1266,8 @@
 "Remove": "Entfernen",
 "Account connected: {account}": "Konto verbunden: {account}",
 "Account {account} could not connect: {e}": "Verbindung zu Konto {account} fehlgeschlagen: {e}",
-"Account {account} disconnected": "Konto {account} getrennt"
+"Account {account} disconnected": "Konto {account} getrennt",
+"Friend request failed ({n}/{total}): {s} — {e}": "Freundschaftsanfrage fehlgeschlagen ({n}/{total}): {s} — {e}"
 },
 "pt": {
 "Standby": "Em espera",
@@ -1515,7 +1520,8 @@
 "Remove": "Remover",
 "Account connected: {account}": "Conta conectada: {account}",
 "Account {account} could not connect: {e}": "Não foi possível conectar a conta {account}: {e}",
-"Account {account} disconnected": "Conta {account} desconectada"
+"Account {account} disconnected": "Conta {account} desconectada",
+"Friend request failed ({n}/{total}): {s} — {e}": "Falha no pedido de amizade ({n}/{total}): {s} — {e}"
 },
 "ru": {
 "Standby": "Ожидание",
@@ -1768,7 +1774,8 @@
 "Remove": "Удалить",
 "Account connected: {account}": "Аккаунт подключён: {account}",
 "Account {account} could not connect: {e}": "Не удалось подключить аккаунт {account}: {e}",
-"Account {account} disconnected": "Аккаунт {account} отключён"
+"Account {account} disconnected": "Аккаунт {account} отключён",
+"Friend request failed ({n}/{total}): {s} — {e}": "Не удалось отправить запрос в друзья ({n}/{total}): {s} — {e}"
 },
 "zh": {
 "Standby": "待机",
@@ -2021,7 +2028,8 @@
 "Remove": "移除",
 "Account connected: {account}": "账号已连接：{account}",
 "Account {account} could not connect: {e}": "账号 {account} 无法连接：{e}",
-"Account {account} disconnected": "账号 {account} 已断开连接"
+"Account {account} disconnected": "账号 {account} 已断开连接",
+"Friend request failed ({n}/{total}): {s} — {e}": "好友请求失败（{n}/{total}）：{s} — {e}"
 },
 "ja": {
 "Standby": "待機中",
@@ -2274,7 +2282,8 @@
 "Remove": "削除",
 "Account connected: {account}": "アカウントに接続しました: {account}",
 "Account {account} could not connect: {e}": "アカウント {account} に接続できませんでした: {e}",
-"Account {account} disconnected": "アカウント {account} の接続が切断されました"
+"Account {account} disconnected": "アカウント {account} の接続が切断されました",
+"Friend request failed ({n}/{total}): {s} — {e}": "フレンドリクエストに失敗しました（{n}/{total}）：{s} — {e}"
 },
 "ko": {
 "Standby": "대기",
@@ -2527,7 +2536,8 @@
 "Remove": "삭제",
 "Account connected: {account}": "계정 연결됨: {account}",
 "Account {account} could not connect: {e}": "{account} 계정을 연결하지 못했어요: {e}",
-"Account {account} disconnected": "{account} 계정 연결이 끊어졌어요"
+"Account {account} disconnected": "{account} 계정 연결이 끊어졌어요",
+"Friend request failed ({n}/{total}): {s} — {e}": "친구 요청 실패 ({n}/{total}): {s} — {e}"
 },
 "it": {
 "Standby": "Standby",
@@ -2780,6 +2790,7 @@
 "Remove": "Rimuovi",
 "Account connected: {account}": "Account connesso: {account}",
 "Account {account} could not connect: {e}": "Impossibile connettere l'account {account}: {e}",
-"Account {account} disconnected": "Account {account} disconnesso"
+"Account {account} disconnected": "Account {account} disconnesso",
+"Friend request failed ({n}/{total}): {s} — {e}": "Richiesta di amicizia non riuscita ({n}/{total}): {s} — {e}"
 }
 }

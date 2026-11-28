@@ -46,14 +46,14 @@ fn refresh_tray(
     let running = v["running"].as_bool().unwrap_or(false);
     let logged = v["loggedIn"].as_bool().unwrap_or(false);
     let key = if !logged {
-        if v["connecting"].as_bool().unwrap_or(false) { "Connecting…" } else { "Not signed in" }
+        if v["connecting"].as_bool().unwrap_or(false) { "Connectingâ€¦" } else { "Not signed in" }
     } else if !running {
         "Standby"
     } else {
         match v["pause"].as_str().unwrap_or("") {
-            "focus" => "Steam is open — paused",
-            "blocked" => "Game running — paused",
-            "schedule" => "Outside schedule — paused",
+            "focus" => "Steam is open â€” paused",
+            "blocked" => "Game running â€” paused",
+            "schedule" => "Outside schedule â€” paused",
             _ => "Farming hours",
         }
     };
@@ -61,7 +61,7 @@ fn refresh_tray(
     status_i.set_text(&text);
     toggle_i.set_text(lbl(labels, if running { "Stop" } else { "Start" }));
     toggle_i.set_enabled(logged);
-    let _ = tray.set_tooltip(Some(format!("farmwhenIdontplay — {text}")));
+    let _ = tray.set_tooltip(Some(format!("farmwhenIdontplay â€” {text}")));
 }
 
 /// Single-instance guard: returns false if another instance already runs (and pokes it to open).
@@ -268,7 +268,7 @@ fn main() {
 
     let menu = Menu::new();
     let saved = store::Config::load().i18n;
-    let status_i = MenuItem::new(lbl(&saved, "Connecting…"), false, None);
+    let status_i = MenuItem::new(lbl(&saved, "Connectingâ€¦"), false, None);
     let toggle_i = MenuItem::new(lbl(&saved, "Start"), true, None);
     let open_i = MenuItem::new(lbl(&saved, "Open"), true, None);
     let quit_i = MenuItem::new(lbl(&saved, "Quit"), true, None);

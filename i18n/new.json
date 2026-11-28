@@ -1,15 +1,3 @@
 {
- "en": [
-  "Cancel",
-  "{n} accounts farming",
-  "Every account farms at the same time with its own game list. Add as many as you like.",
-  "Playing",
-  "Ready",
-  "Offline",
-  "Farm",
-  "Remove",
-  "Account connected: {account}",
-  "Account {account} could not connect: {e}",
-  "Account {account} disconnected"
- ]
+ "en": []
 }

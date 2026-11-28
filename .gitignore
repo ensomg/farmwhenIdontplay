@@ -8,3 +8,5 @@ web/*.tsbuildinfo
 installer/out
 /dist
 brag-output
+/Microsoft
+web/ui-out

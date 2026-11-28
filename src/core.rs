@@ -12,7 +12,7 @@ use steam_vent_proto_steam::steammessages_clientserver::{cmsg_client_games_playe
 use steam_vent_proto_steam::steammessages_clientserver_2::{
     CMsgClientPlayingSessionState, CMsgClientRequestFreeLicense, CMsgClientRequestFreeLicenseResponse,
 };
-use steam_vent_proto_steam::steammessages_clientserver_friends::{CMsgClientAddFriend, CMsgClientChangeStatus, CMsgClientFriendsList};
+use steam_vent_proto_steam::steammessages_clientserver_friends::{CMsgClientAddFriend, CMsgClientAddFriendResponse, CMsgClientChangeStatus, CMsgClientFriendsList};
 use steam_vent_proto_steam::steammessages_friendmessages_steamclient::{CFriendMessages_IncomingMessage_Notification, CFriendMessages_SendMessage_Request};
 use steam_vent_proto_steam::steammessages_auth_steamclient::{CAuthentication_AccessToken_GenerateForApp_Request, ETokenRenewalType};
 use steam_vent_proto_steam::steammessages_player_steamclient::CPlayer_GetOwnedGames_Request;
@@ -850,15 +850,10 @@ impl Core {
         let emit = self.sender();
         tokio::spawn(async move {
             for (n, s) in ids.iter().enumerate() {
-                let mut m = CMsgClientAddFriend::new();
-                match s.trim().parse::<u64>() {
-                    Ok(id) if id > 76561190000000000 => m.set_steamid_to_add(id),
-                    _ => m.set_accountname_or_email_to_add(s.trim().to_string()),
+                match add_friend(&conn, s).await {
+                    Ok(_) => emit(json!({"t":"log","msg":"Friend request sent ({n}/{total}): {s}","p":{"n":n + 1,"total":ids.len(),"s":s.trim()}})),
+                    Err(e) => emit(json!({"t":"log","msg":"Friend request failed ({n}/{total}): {s} — {e}","p":{"n":n + 1,"total":ids.len(),"s":s.trim(),"e":e}})),
                 }
-                if conn.send(m).await.is_err() {
-                    break;
-                }
-                emit(json!({"t":"log","msg":"Friend request sent ({n}/{total}): {s}","p":{"n":n + 1,"total":ids.len(),"s":s.trim()}}));
                 tokio::time::sleep(Duration::from_secs(5)).await;
             }
         });
@@ -1164,6 +1159,27 @@ fn should_play(running: bool, blocked: bool, focused: bool, always: bool, sched_
 /// True when `mins` (minutes since midnight) is allowed by the schedule.
 fn in_window(on: bool, s: u16, e: u16, mins: u16) -> bool {
     !on || s == e || if s < e { mins >= s && mins < e } else { mins >= s || mins < e }
+}
+
+/// Sends one friend request (SteamID64 or account name) and waits for Steam's answer.
+/// Ok(persona name) when Steam accepted the request, Err(reason) otherwise.
+async fn add_friend(conn: &Connection, target: &str) -> Result<String, String> {
+    let mut m = CMsgClientAddFriend::new();
+    match target.trim().parse::<u64>() {
+        Ok(id) if id > 76561190000000000 => m.set_steamid_to_add(id),
+        _ => m.set_accountname_or_email_to_add(target.trim().to_string()),
+    }
+    let reply = conn.one::<CMsgClientAddFriendResponse>(); // subscribe before sending so the answer cannot be missed
+    conn.send(m).await.map_err(|e| e.to_string())?;
+    let r = tokio::time::timeout(Duration::from_secs(10), reply)
+        .await
+        .map_err(|_| "no answer from Steam".to_string())?
+        .map_err(|e| e.to_string())?;
+    if r.eresult() == 1 {
+        Ok(r.persona_name_added().to_string())
+    } else {
+        Err(format!("EResult {}", r.eresult()))
+    }
 }
 
 /// Cookie for steamcommunity.com. The session holds a refresh token; the web needs an access token minted from it.
@@ -1870,5 +1886,88 @@ mod tests {
         assert!(c.cfg.account.is_empty() && c.cfg.accounts.is_empty() && c.cfg.games.is_empty());
         let st = last(&events, "state").unwrap();
         assert_eq!(st["loggedIn"], false);
+    }
+
+    /// Does farming really register playtime on Steam? Plays ONE free game (default CS2 = 730) for ~4 minutes through the
+    /// same message the app sends, then compares Steam's recorded playtime before/after.
+    /// Run with: cargo test live_hours -- --ignored --nocapture
+    #[tokio::test(flavor = "current_thread")]
+    #[ignore]
+    async fn live_hours_actually_register() {
+        let appid: u32 = std::env::var("FWIDP_TEST_APP").ok().and_then(|v| v.parse().ok()).unwrap_or(730);
+        let cfg = Config::load();
+        let token = store::unprotect(&cfg.token_blob).and_then(|b| String::from_utf8(b).ok()).expect("no saved token");
+        let sl = ServerList::discover().await.unwrap();
+        let conn = Connection::access(&sl, &cfg.account, &token).await.unwrap();
+        let id = conn.steam_id();
+        let playtime = |conn: Connection| async move {
+            let mut req = CPlayer_GetOwnedGames_Request::new();
+            req.set_steamid(id.into());
+            req.set_include_appinfo(true);
+            req.set_include_played_free_games(true);
+            let r = conn.service_method(req).await.unwrap();
+            r.games.iter().find(|g| g.appid() as u32 == appid).map(|g| (g.playtime_forever(), g.rtime_last_played())).unwrap_or((-1, 0))
+        };
+        let before = playtime(conn.clone()).await;
+        println!("before: playtime_forever={} min, last_played={}", before.0, before.1);
+        let mut ps = Box::pin(conn.on::<CMsgClientPlayingSessionState>());
+        conn.send(workers::games_message("", &[appid])).await.unwrap();
+        let started = std::time::Instant::now();
+        let mut blocked_events = vec![];
+        while started.elapsed() < Duration::from_secs(240) {
+            if let Ok(Some(Ok(m))) = tokio::time::timeout(Duration::from_secs(10), ps.next()).await {
+                blocked_events.push(m.playing_blocked());
+                println!("PlayingSessionState blocked={} after {}s", m.playing_blocked(), started.elapsed().as_secs());
+            }
+        }
+        conn.send(CMsgClientGamesPlayed::new()).await.unwrap(); // always clear the status again
+        tokio::time::sleep(Duration::from_secs(25)).await;
+        let after = playtime(conn.clone()).await;
+        println!("after:  playtime_forever={} min, last_played={}", after.0, after.1);
+        println!("session blocked events: {blocked_events:?}");
+        assert!(after.0 >= before.0, "playtime must not go down");
+        assert!(after.0 > before.0 || after.1 > before.1, "Steam recorded no new playtime / last-played for app {appid}");
+    }
+
+    /// Friend-request round trip with a name that cannot exist, so nobody is contacted:
+    /// cargo test live_friend_request -- --ignored --nocapture
+    #[tokio::test(flavor = "current_thread")]
+    #[ignore]
+    async fn live_friend_request_reports_steams_answer() {
+        let cfg = Config::load();
+        let token = store::unprotect(&cfg.token_blob).and_then(|b| String::from_utf8(b).ok()).expect("no saved token");
+        let sl = ServerList::discover().await.unwrap();
+        let conn = Connection::access(&sl, &cfg.account, &token).await.unwrap();
+        let r = add_friend(&conn, "fwidp-no-such-account-9f3a1c7e42").await;
+        println!("friend request to a non-existent account -> {r:?}");
+        assert!(r.is_err(), "Steam must reject a request to an account that does not exist");
+    }
+
+    /// What does Steam itself say our persona is? Reads CMsgClientPersonaState entries for our own SteamID.
+    #[tokio::test(flavor = "current_thread")]
+    #[ignore]
+    async fn live_own_persona_state() {
+        use steam_vent_proto_steam::steammessages_clientserver_friends::CMsgClientPersonaState;
+        let cfg = Config::load();
+        let token = store::unprotect(&cfg.token_blob).and_then(|b| String::from_utf8(b).ok()).expect("no saved token");
+        let sl = ServerList::discover().await.unwrap();
+        let conn = Connection::access(&sl, &cfg.account, &token).await.unwrap();
+        let me = u64::from(conn.steam_id());
+        let mut st = Box::pin(conn.on::<CMsgClientPersonaState>());
+        workers::persona_online(&conn).await;
+        conn.send(workers::games_message("Metin 2", &[730])).await.unwrap();
+        let t0 = std::time::Instant::now();
+        let mut seen_self = 0;
+        while t0.elapsed() < Duration::from_secs(40) {
+            if let Ok(Some(Ok(m))) = tokio::time::timeout(Duration::from_secs(5), st.next()).await {
+                for f in m.friends.iter().filter(|f| f.friendid() == me) {
+                    seen_self += 1;
+                    println!("[{:>2}s] self persona_state={} flags={} game_app={} gameid={} game_name='{}' name='{}'",
+                        t0.elapsed().as_secs(), f.persona_state(), f.persona_state_flags(), f.game_played_app_id(), f.gameid(), f.game_name(), f.player_name());
+                }
+            }
+        }
+        conn.send(CMsgClientGamesPlayed::new()).await.unwrap();
+        println!("self entries seen: {seen_self}");
     }
 }

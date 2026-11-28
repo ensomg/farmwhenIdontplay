@@ -64,8 +64,12 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** Themed replacement for <input type="time">. Value is minutes since midnight. */
 export function TimeField({ value, onChange }: { value: number; onChange: (minutes: number) => void }) {
   const { open, setOpen, ref } = usePop();
-  const h = Math.floor(value / 60) % 24;
-  const m = value % 60;
+  // keep an optimistic local copy so picking hour then minute works before the host echoes the new value
+  const [local, setLocal] = useState(value);
+  useEffect(() => setLocal(value), [value]);
+  const set = (v: number) => { setLocal(v); onChange(v); };
+  const h = Math.floor(local / 60) % 24;
+  const m = local % 60;
   const hRef = useRef<HTMLButtonElement>(null);
   const mRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -83,12 +87,12 @@ export function TimeField({ value, onChange }: { value: number; onChange: (minut
           <motion.div className="dd-pop tf-pop" role="dialog" {...pop}>
             <div className="tf-col" aria-label="hours">
               {Array.from({ length: 24 }, (_, i) => (
-                <button key={i} type="button" ref={i === h ? hRef : undefined} className={'tf-item' + (i === h ? ' on' : '')} onClick={() => onChange(i * 60 + m)}>{two(i)}</button>
+                <button key={i} type="button" ref={i === h ? hRef : undefined} className={'tf-item' + (i === h ? ' on' : '')} onClick={() => set(i * 60 + m)}>{two(i)}</button>
               ))}
             </div>
             <div className="tf-col" aria-label="minutes">
               {Array.from({ length: 60 }, (_, i) => (
-                <button key={i} type="button" ref={i === m ? mRef : undefined} className={'tf-item' + (i === m ? ' on' : '')} onClick={() => onChange(h * 60 + i)}>{two(i)}</button>
+                <button key={i} type="button" ref={i === m ? mRef : undefined} className={'tf-item' + (i === m ? ' on' : '')} onClick={() => set(h * 60 + i)}>{two(i)}</button>
               ))}
             </div>
           </motion.div>

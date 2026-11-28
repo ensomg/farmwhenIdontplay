@@ -36,9 +36,7 @@ A featherweight Windows tray app that farms Steam playtime and trading-card drop
 
 ## Install
 
-**Installer (recommended):** download `farmwhenIdontplay-setup-<version>.exe` from [Releases](https://github.com/ensomg/farmwhenIdontplay/releases/latest). Per-user install, no admin rights.
-
-**Portable:** download `farmwhenIdontplay-<version>.zip`, extract, then right-click `install.ps1` → *Run with PowerShell*:
+Download `farmwhenIdontplay-<version>.zip` from [Releases](https://github.com/ensomg/farmwhenIdontplay/releases/latest), extract, then right-click `install.ps1` → *Run with PowerShell* (per-user, no admin rights):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1 -StartWithWindows -DesktopShortcut
@@ -70,7 +68,7 @@ cargo build --release                        # target\release\farmwhenidontplay.
 .\installer\build-package.ps1                # optional: dist\*.zip
 ```
 
-Installer (Inno Setup 6): see [installer/README.md](installer/README.md).
+Optional setup.exe via Inno Setup 6: see [installer/README.md](installer/README.md).
 
 ### Project layout
 

@@ -5,6 +5,7 @@ mod diag;
 mod focus;
 mod pin;
 mod store;
+mod workers;
 
 use serde_json::Value;
 use tao::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
@@ -188,6 +189,8 @@ fn open_window(
                 "switch" => core::Cmd::Switch(s("name")),
                 "profile" => core::Cmd::Profile { op: s("op"), name: s("name") },
                 "inventory" => core::Cmd::Inventory,
+                "accountFarm" => core::Cmd::AccountFarm(s("name"), v["on"].as_bool().unwrap_or(true)),
+                "removeAccount" => core::Cmd::RemoveAccount(s("name")),
                 "i18n" => {
                     let map: std::collections::HashMap<String, String> = v["map"]
                         .as_object()
@@ -219,6 +222,13 @@ fn open_window(
 }
 
 fn save_geom(w: &Window, tx: &tokio::sync::mpsc::UnboundedSender<core::Cmd>) {
+    diag::log(&format!(
+        "save_geom: minimized={} maximized={} pos={:?} size={:?}",
+        w.is_minimized(),
+        w.is_maximized(),
+        w.outer_position().ok(),
+        w.inner_size()
+    ));
     if w.is_minimized() {
         return;
     }

@@ -1,4 +1,5 @@
 use crate::store::{self, AccountEntry, Config, GuardStore, Profile};
+use crate::workers::{self, WEvt, Worker, MAX_GAMES, NON_STEAM_ID};
 use futures_util::StreamExt;
 use serde_json::{json, Value};
 use std::pin::Pin;
@@ -23,6 +24,8 @@ pub enum Cmd {
     Logout,
     AddAccount,
     Switch(String),
+    RemoveAccount(String),
+    AccountFarm(String, bool),
     QrStart,
     QrCancel,
     Start(bool),
@@ -45,11 +48,6 @@ pub enum Cmd {
 
 pub type Emit = Box<dyn Fn(Value) + Send>;
 
-const MAX_GAMES: usize = 32;
-
-/// Game id Steam recognises as "a non-Steam game"; the visible title comes from `game_extra_info`.
-/// (A made-up id is silently ignored by Steam, so the id must be this fixed value.)
-const NON_STEAM_ID: u64 = 15190414816125648896;
 
 type Sess = Pin<Box<dyn futures_util::Stream<Item = Result<CMsgClientPlayingSessionState, steam_vent::NetworkError>> + Send>>;
 
@@ -75,6 +73,8 @@ struct Core {
     friend_task: Option<tokio::task::JoinHandle<()>>,
     reply_task: Option<tokio::task::JoinHandle<()>>,
     qtx: UnboundedSender<(String, String, Connection)>,
+    workers: Vec<Worker>,
+    wtx: UnboundedSender<WEvt>,
 }
 
 impl Core {
@@ -126,7 +126,15 @@ impl Core {
             "cardsThenHours":c.cards_then_hours,"autoAccept":c.auto_accept,
             "friendLimit":if c.friend_limit == 0 { 30 } else { c.friend_limit },
             "profiles":c.profiles.iter().map(|p| json!({"name":p.name,"games":p.games})).collect::<Vec<_>>(),
-            "accounts":c.accounts.iter().map(|a| json!({"account":a.account,"active":a.account==c.account})).collect::<Vec<_>>(),
+            "accounts":c.accounts.iter().map(|a| {
+                let status = if a.account == c.account {
+                    if self.sent_active { "playing" } else if self.conn.is_some() { "ready" } else if self.connecting { "connecting" } else { "offline" }
+                } else {
+                    self.workers.iter().find(|w| w.account == a.account).map(|w| w.status()).unwrap_or("offline")
+                };
+                json!({"account":a.account,"active":a.account==c.account,"farm":a.farm,"status":status,"games":a.games.len()})
+            }).collect::<Vec<_>>(),
+            "farming":(self.sent_active as usize) + self.workers.iter().filter(|w| w.sent_active).count(),
             "hasPin":!c.pin_hash.is_empty(),"invisible":c.invisible,"promoWatch":c.promo_watch,"autoReply":c.auto_reply,"replyText":c.reply_text,
             "active":self.sent_active,
             "steamid": self.conn.as_ref().map(|conn| u64::from(conn.steam_id()).to_string())})
@@ -160,22 +168,279 @@ impl Core {
         if self.token.is_empty() || self.cfg.account.is_empty() {
             return;
         }
-        let e = AccountEntry {
+        let mut e = AccountEntry {
+            farm: true,
             account: self.cfg.account.clone(),
             token_blob: self.cfg.token_blob.clone(),
             games: self.cfg.games.clone(),
             name: self.cfg.custom_name.clone(),
         };
         match self.cfg.accounts.iter_mut().find(|a| a.account == e.account) {
-            Some(x) => *x = e,
+            Some(x) => {
+                e.farm = x.farm;
+                *x = e;
+            }
             None => self.cfg.accounts.push(e),
         }
+    }
+
+    fn active_farm(&self) -> bool {
+        self.cfg.accounts.iter().find(|a| a.account == self.cfg.account).map(|a| a.farm).unwrap_or(true)
+    }
+
+    /// Keeps exactly one background worker per saved account that is not the active one.
+    fn sync_workers(&mut self) {
+        let active = self.cfg.account.clone();
+        let entries = self.cfg.accounts.clone();
+        for w in self.workers.iter_mut() {
+            if w.account == active || !entries.iter().any(|e| e.account == w.account) {
+                w.shutdown();
+            }
+        }
+        self.workers.retain(|w| w.account != active && entries.iter().any(|e| e.account == w.account));
+        for e in entries.iter().filter(|e| e.account != active) {
+            let token = store::unprotect(&e.token_blob).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+            match self.workers.iter_mut().find(|w| w.account == e.account) {
+                Some(w) => {
+                    w.games = e.games.clone();
+                    w.name = e.name.clone();
+                    w.farm = e.farm;
+                    if w.token.is_empty() {
+                        w.token = token;
+                    }
+                }
+                None => self.workers.push(Worker::new(&e.account, token, e.games.clone(), &e.name, e.farm)),
+            }
+        }
+    }
+
+    /// Once a second: connect due accounts (one per tick, to be gentle with Steam) and sync their play state.
+    async fn drive_workers(&mut self) {
+        self.sync_workers();
+        let allowed = self.running && self.sched_ok && !self.focus_pause();
+        let now = tokio::time::Instant::now();
+        let (mut started, mut changed) = (false, false);
+        for w in self.workers.iter_mut() {
+            if !started && w.due(now) {
+                w.connecting = true;
+                started = true;
+                changed = true;
+                workers::spawn_login(self.wtx.clone(), w.account.clone(), w.token.clone());
+                continue;
+            }
+            let Some(conn) = w.conn.clone() else { continue };
+            let want = w.desired(allowed);
+            let playing = !want.is_empty();
+            if want == w.sent && playing == w.sent_active {
+                continue;
+            }
+            changed = true;
+            if conn.send(workers::games_message(&w.name, &want)).await.is_ok() {
+                w.sent = want;
+                w.sent_active = playing;
+            } else {
+                w.shutdown();
+                w.sent_active = false;
+                w.sent.clear();
+                w.retry_at = Some(now + Duration::from_secs(15));
+            }
+        }
+        if changed {
+            self.push();
+        }
+    }
+
+    async fn on_wevt(&mut self, ev: WEvt) {
+        let now = tokio::time::Instant::now();
+        match ev {
+            WEvt::Connected(acct, conn) => {
+                let tx = self.wtx.clone();
+                if let Some(w) = self.workers.iter_mut().find(|w| w.account == acct) {
+                    w.connecting = false;
+                    w.fails = 0;
+                    w.blocked = false;
+                    w.sent.clear();
+                    w.sent_active = false;
+                    w.listener = Some(workers::spawn_listener(&conn, acct.clone(), tx));
+                    workers::persona_online(&conn).await;
+                    w.conn = Some(conn);
+                    self.logp("Account connected: {account}", json!({"account": acct}));
+                }
+            }
+            WEvt::Failed(acct, e) => {
+                if let Some(w) = self.workers.iter_mut().find(|w| w.account == acct) {
+                    w.connecting = false;
+                    w.fails += 1;
+                    w.retry_at = Some(now + Worker::backoff(w.fails));
+                }
+                self.logp("Account {account} could not connect: {e}", json!({"account": acct, "e": e}));
+            }
+            WEvt::Blocked(acct, b) => {
+                if let Some(w) = self.workers.iter_mut().find(|w| w.account == acct) {
+                    w.blocked = b;
+                }
+            }
+            WEvt::Dropped(acct) => {
+                let mut lost = false;
+                if let Some(w) = self.workers.iter_mut().find(|w| w.account == acct) {
+                    if w.conn.is_some() {
+                        w.conn = None;
+                        w.listener = None;
+                        w.sent.clear();
+                        w.sent_active = false;
+                        w.retry_at = Some(now + Duration::from_secs(15));
+                        lost = true;
+                    }
+                }
+                if lost {
+                    self.logp("Account {account} disconnected", json!({"account": acct}));
+                }
+            }
+        }
+        self.push();
+    }
+
+    /// Moves the active account's live session into the background (it keeps farming) before another becomes active.
+    fn demote_active(&mut self) {
+        let Some(conn) = self.conn.take() else { return };
+        if let Some(h) = self.friend_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.reply_task.take() {
+            h.abort();
+        }
+        let account = self.cfg.account.clone();
+        self.upsert_account();
+        if account.is_empty() || self.token.is_empty() {
+            // a password-only login has no saved token, so it cannot live on as a background session
+            self.sent.clear();
+            self.sent_active = false;
+            return;
+        }
+        let farm = self.active_farm();
+        let mut w = Worker::new(&account, self.token.clone(), self.cfg.games.clone(), &self.cfg.custom_name, farm);
+        w.listener = Some(workers::spawn_listener(&conn, account.clone(), self.wtx.clone()));
+        w.conn = Some(conn);
+        w.sent = std::mem::take(&mut self.sent);
+        w.sent_active = self.sent_active;
+        w.blocked = self.blocked;
+        self.sent_active = false;
+        self.blocked = false;
+        self.workers.retain(|x| x.account != account);
+        self.workers.push(w);
+    }
+
+    /// Makes a saved account the one shown in the UI, reusing its live background session when it has one.
+    async fn promote(&mut self, name: &str) {
+        self.upsert_account();
+        let Some(e) = self.cfg.accounts.iter().find(|a| a.account == name).cloned() else { return };
+        if e.account == self.cfg.account && self.conn.is_some() {
+            return;
+        }
+        let taken = self.workers.iter().position(|w| w.account == name).map(|i| self.workers.remove(i));
+        let live = taken.and_then(|mut w| {
+            if let Some(h) = w.listener.take() {
+                h.abort();
+            }
+            w.conn.take().map(|c| (c, std::mem::take(&mut w.sent), w.sent_active, w.blocked))
+        });
+        self.demote_active();
+        self.token = store::unprotect(&e.token_blob).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
+        self.cfg.account = e.account;
+        self.cfg.token_blob = e.token_blob;
+        self.cfg.games = e.games;
+        self.cfg.custom_name = e.name;
+        self.cfg.pass_blob.clear();
+        self.pw.clear();
+        self.token_fail = 0;
+        self.cards.clear();
+        self.blocked = false;
+        self.sent.clear();
+        self.sent_active = false;
+        self.retry_at = None;
+        match live {
+            Some((c, sent, sent_active, blocked)) => {
+                self.conn = Some(c);
+                self.sent = sent;
+                self.sent_active = sent_active;
+                self.blocked = blocked;
+                self.new_conn = true;
+                self.connecting = false;
+                self.cfg.save();
+                self.apply(true).await;
+                self.persona().await;
+                self.spawn_friend_listener();
+                self.spawn_reply_listener();
+                self.push();
+            }
+            None => {
+                self.cfg.save();
+                self.token_login().await;
+            }
+        }
+    }
+
+    /// Clears the active account's games and ends its session (other accounts keep running).
+    async fn stop_active_play(&mut self) {
+        let was = self.running;
+        self.running = false;
+        self.apply(false).await;
+        self.running = was;
+    }
+
+    /// Forgets the active account and promotes another saved one if there is any.
+    async fn sign_out_active(&mut self) {
+        let a = self.cfg.account.clone();
+        self.stop_active_play().await;
+        self.conn = None;
+        if let Some(h) = self.friend_task.take() {
+            h.abort();
+        }
+        if let Some(h) = self.reply_task.take() {
+            h.abort();
+        }
+        self.cfg.accounts.retain(|x| x.account != a);
+        self.pw.clear();
+        self.token.clear();
+        self.cfg.token_blob.clear();
+        self.cfg.pass_blob.clear();
+        self.cfg.account.clear();
+        self.cfg.games.clear();
+        self.cfg.custom_name.clear();
+        self.sent.clear();
+        self.sent_active = false;
+        self.blocked = false;
+        self.retry_at = None;
+        self.cfg.save();
+        if let Some(first) = self.workers.first().map(|w| w.account.clone()) {
+            self.promote(&first).await;
+        }
+        self.push();
+    }
+
+    /// Applies a fresh card-drop list: tells about finished games and (optionally) moves them to the hours list.
+    fn on_cards(&mut self, new: Vec<u32>) {
+        let finished: Vec<u32> = self.cards.iter().copied().filter(|i| !new.contains(i)).collect();
+        if !finished.is_empty() {
+            self.notify(&self.tr("Card farming"), &self.tr("{n} games finished their cards").replace("{n}", &finished.len().to_string()));
+            if self.cfg.cards_then_hours {
+                let cap = if self.cfg.custom_name.is_empty() { MAX_GAMES } else { MAX_GAMES - 1 };
+                for id in finished {
+                    if self.cfg.games.len() < cap && !self.cfg.games.contains(&id) {
+                        self.cfg.games.push(id);
+                    }
+                }
+                self.upsert_account();
+                self.cfg.save();
+            }
+        }
+        self.cards = new;
     }
 
     /// Sends the desired play state (all games in ONE message). Only sends on change (or force).
     async fn apply(&mut self, force: bool) {
         let Some(conn) = self.conn.clone() else { return };
-        let active = should_play(self.running, self.blocked, self.focused, self.cfg.always, self.sched_ok);
+        let active = should_play(self.running, self.blocked, self.focused, self.cfg.always, self.sched_ok) && self.active_farm();
         let games = if active { self.target_games() } else { vec![] };
         if !force && active == self.sent_active && games == self.sent {
             return;
@@ -251,6 +516,7 @@ impl Core {
         match r {
             Ok(c) => {
                 if self.cfg.account != account {
+                    self.demote_active();
                     self.cfg.games.clear();
                     self.cfg.custom_name.clear();
                 }
@@ -320,21 +586,6 @@ impl Core {
                 self.push();
             }
         }
-    }
-
-    /// Drops the live session (clears the playing state first) without forgetting saved accounts.
-    async fn detach(&mut self) {
-        self.running = false;
-        self.apply(false).await;
-        self.conn = None;
-        self.retry_at = None;
-        if let Some(h) = self.friend_task.take() {
-            h.abort();
-        }
-        if let Some(h) = self.reply_task.take() {
-            h.abort();
-        }
-        self.keep_awake(false);
     }
 
     fn spawn_qr(&mut self) {
@@ -688,51 +939,33 @@ impl Core {
                 self.login(account, password, code).await;
                 self.cfg.save();
             }
-            Cmd::Logout => {
-                let a = self.cfg.account.clone();
-                self.detach().await;
-                self.cfg.accounts.retain(|x| x.account != a);
-                self.pw.clear();
-                self.token.clear();
-                self.cfg.token_blob.clear();
-                self.cfg.pass_blob.clear();
-                self.cfg.account.clear();
-                self.cfg.games.clear();
-                self.cfg.custom_name.clear();
-                self.cfg.auto_resume = false;
-                self.cfg.save();
-                self.push();
-            }
+            Cmd::Logout => self.sign_out_active().await,
             Cmd::AddAccount => {
+                // the current account keeps farming in the background; the UI just shows the sign-in screen
                 self.upsert_account();
-                self.detach().await;
-                self.pw.clear();
-                self.token.clear();
-                self.cfg.token_blob.clear();
-                self.cfg.pass_blob.clear();
-                self.cfg.account.clear();
-                self.cfg.games.clear();
-                self.cfg.custom_name.clear();
-                self.cfg.save();
                 self.push();
             }
-            Cmd::Switch(name) => {
-                self.upsert_account();
-                let Some(e) = self.cfg.accounts.iter().find(|a| a.account == name).cloned() else { return };
-                self.detach().await;
-                self.token = store::unprotect(&e.token_blob).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
-                self.cfg.account = e.account;
-                self.cfg.token_blob = e.token_blob;
-                self.cfg.games = e.games;
-                self.cfg.custom_name = e.name;
-                self.cfg.pass_blob.clear();
-                self.pw.clear();
-                self.token_fail = 0;
+            Cmd::Switch(name) => self.promote(&name).await,
+            Cmd::RemoveAccount(name) => {
+                if name == self.cfg.account {
+                    self.sign_out_active().await;
+                } else {
+                    self.cfg.accounts.retain(|a| a.account != name);
+                    if let Some(i) = self.workers.iter().position(|w| w.account == name) {
+                        self.workers[i].shutdown();
+                        self.workers.remove(i);
+                    }
+                    self.cfg.save();
+                    self.push();
+                }
+            }
+            Cmd::AccountFarm(name, on) => {
+                if let Some(e) = self.cfg.accounts.iter_mut().find(|a| a.account == name) {
+                    e.farm = on;
+                }
                 self.cfg.save();
-                self.token_login().await;
-                if self.conn.is_some() && self.cfg.resume_launch {
-                    self.running = true;
-                    self.run_started = Some(tokio::time::Instant::now());
+                self.sync_workers();
+                if name == self.cfg.account {
                     self.apply(false).await;
                 }
                 self.push();
@@ -882,12 +1115,16 @@ impl Core {
 
     /// Once-a-second housekeeping: stats, stop-after timer.
     async fn housekeeping(&mut self, tick: u64) {
-        if self.sent_active {
+        let mut playing: Vec<u32> = if self.sent_active { self.sent.clone() } else { vec![] };
+        for w in self.workers.iter().filter(|w| w.sent_active) {
+            playing.extend(w.sent.iter().copied());
+        }
+        if !playing.is_empty() {
             let (today, _) = crate::focus::now();
-            for id in &self.sent {
+            for id in &playing {
                 *self.cfg.stats.entry(*id).or_insert(0) += 1;
             }
-            *self.cfg.days.entry(today.to_string()).or_insert(0) += self.sent.len() as u64;
+            *self.cfg.days.entry(today.to_string()).or_insert(0) += playing.len() as u64;
         }
         if tick % 30 == 0 {
             if self.sent_active {
@@ -954,6 +1191,7 @@ pub fn run(mut rx: UnboundedReceiver<Cmd>, emit: Emit) {
         let pw = store::unprotect(&cfg.pass_blob).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
         let token = store::unprotect(&cfg.token_blob).and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
         let (qtx, mut qrx) = tokio::sync::mpsc::unbounded_channel::<(String, String, Connection)>();
+        let (wtx, mut wrx) = tokio::sync::mpsc::unbounded_channel::<WEvt>();
         let creds = !pw.is_empty() || !token.is_empty();
         let mut core = Core {
             running: (cfg.auto_resume || cfg.resume_launch) && creds,
@@ -965,6 +1203,8 @@ pub fn run(mut rx: UnboundedReceiver<Cmd>, emit: Emit) {
             friend_task: None,
             reply_task: None,
             qtx,
+            workers: vec![],
+            wtx,
             cfg,
             emit,
             conn: None,
@@ -993,8 +1233,10 @@ pub fn run(mut rx: UnboundedReceiver<Cmd>, emit: Emit) {
                 Some(cmd) = rx.recv() => { core.handle(cmd).await; }
                 Some((acct, tok, conn)) = qrx.recv() => {
                     if core.cfg.account != acct {
-                        core.cfg.games.clear();
-                        core.cfg.custom_name.clear();
+                        core.demote_active();
+                        let known = core.cfg.accounts.iter().find(|e| e.account == acct).cloned();
+                        core.cfg.games = known.as_ref().map(|e| e.games.clone()).unwrap_or_default();
+                        core.cfg.custom_name = known.map(|e| e.name).unwrap_or_default();
                     }
                     core.cfg.account = acct;
                     core.token = tok.clone();
@@ -1003,25 +1245,12 @@ pub fn run(mut rx: UnboundedReceiver<Cmd>, emit: Emit) {
                     core.pw.clear();
                     core.install(conn).await;
                 }
+                Some(ev) = wrx.recv() => { core.on_wevt(ev).await; }
                 Some(v) = erx.recv() => {
                     match v["t"].as_str() {
                         Some("cards") => {
                             let new: Vec<u32> = v["list"].as_array().map(|a| a.iter().filter_map(|x| x["id"].as_u64()).map(|x| x as u32).collect()).unwrap_or_default();
-                            let finished: Vec<u32> = core.cards.iter().copied().filter(|i| !new.contains(i)).collect();
-                            if !finished.is_empty() {
-                                core.notify(&core.tr("Card farming"), &core.tr("{n} games finished their cards").replace("{n}", &finished.len().to_string()));
-                                if core.cfg.cards_then_hours {
-                                    let cap = if core.cfg.custom_name.is_empty() { MAX_GAMES } else { MAX_GAMES - 1 };
-                                    for id in finished {
-                                        if core.cfg.games.len() < cap && !core.cfg.games.contains(&id) {
-                                            core.cfg.games.push(id);
-                                        }
-                                    }
-                                    core.upsert_account();
-                                    core.cfg.save();
-                                }
-                            }
-                            core.cards = new;
+                            core.on_cards(new);
                             (core.emit)(v);
                             core.apply(false).await;
                             core.push();
@@ -1067,6 +1296,7 @@ pub fn run(mut rx: UnboundedReceiver<Cmd>, emit: Emit) {
                         core.push();
                     }
                     core.housekeeping(n).await;
+                    core.drive_workers().await;
                     if core.new_conn {
                         core.new_conn = false;
                         sess = core.conn.as_ref().map(|c| Box::pin(c.on::<CMsgClientPlayingSessionState>()) as Sess);
@@ -1425,5 +1655,220 @@ mod tests {
             }
             Err(e) => println!("enumerate failed: {e}"),
         }
+    }
+
+    // ---------------- Core logic tests (no network; settings go to a sandbox APPDATA) ----------------
+    use std::sync::{Mutex, OnceLock};
+
+    fn sandbox() {
+        static ONCE: OnceLock<()> = OnceLock::new();
+        ONCE.get_or_init(|| {
+            let tmp = std::env::temp_dir().join(format!("fwidp-unit-{}", std::process::id()));
+            let _ = std::fs::create_dir_all(tmp.join("Documents"));
+            // SAFETY: set once, before any test touches the config directory.
+            unsafe {
+                std::env::set_var("APPDATA", &tmp);
+                std::env::set_var("USERPROFILE", &tmp);
+            }
+        });
+    }
+
+    fn core_for_test() -> (Core, Arc<Mutex<Vec<Value>>>) {
+        sandbox();
+        let events = Arc::new(Mutex::new(vec![]));
+        let ev = events.clone();
+        let (qtx, _qrx) = tokio::sync::mpsc::unbounded_channel();
+        let (wtx, _wrx) = tokio::sync::mpsc::unbounded_channel();
+        let mut cfg = Config::default();
+        cfg.notify_off = true; // never pop real Windows notifications from tests
+        let core = Core {
+            cfg,
+            emit: Box::new(move |v| ev.lock().unwrap().push(v)),
+            conn: None,
+            running: false,
+            blocked: false,
+            focused: false,
+            sched_ok: true,
+            pw: String::new(),
+            sent: vec![],
+            sent_active: false,
+            retry_at: None,
+            cards: vec![],
+            new_conn: false,
+            connecting: false,
+            token: String::new(),
+            token_fail: 0,
+            run_started: None,
+            qr_task: None,
+            friend_task: None,
+            reply_task: None,
+            qtx,
+            workers: vec![],
+            wtx,
+        };
+        (core, events)
+    }
+
+    fn entry(name: &str, farm: bool, games: Vec<u32>) -> AccountEntry {
+        AccountEntry { farm, account: name.into(), token_blob: String::new(), games, name: String::new() }
+    }
+
+    fn last(events: &Arc<Mutex<Vec<Value>>>, t: &str) -> Option<Value> {
+        events.lock().unwrap().iter().rev().find(|v| v["t"] == t).cloned()
+    }
+
+    #[test]
+    fn each_saved_account_but_the_active_one_gets_a_background_worker() {
+        let (mut c, _) = core_for_test();
+        c.cfg.accounts = vec![entry("alice", true, vec![1]), entry("bob", false, vec![2, 3]), entry("carol", true, vec![])];
+        c.cfg.account = "alice".into();
+        c.sync_workers();
+        let names: Vec<&str> = c.workers.iter().map(|w| w.account.as_str()).collect();
+        assert_eq!(names, vec!["bob", "carol"]);
+        assert!(!c.workers[0].farm && c.workers[1].farm, "farm flag is carried over");
+        assert_eq!(c.workers[0].games, vec![2, 3]);
+        // switching the active account swaps who is a worker
+        c.cfg.account = "bob".into();
+        c.sync_workers();
+        let names: Vec<&str> = c.workers.iter().map(|w| w.account.as_str()).collect();
+        assert_eq!(names, vec!["carol", "alice"]);
+        // removing an account removes its worker
+        c.cfg.accounts.retain(|e| e.account != "carol");
+        c.sync_workers();
+        assert_eq!(c.workers.len(), 1);
+    }
+
+    #[test]
+    fn there_is_no_account_limit() {
+        let (mut c, _) = core_for_test();
+        c.cfg.accounts = (0..250).map(|i| entry(&format!("acc{i}"), true, vec![730])).collect();
+        c.cfg.account = "acc0".into();
+        c.sync_workers();
+        assert_eq!(c.workers.len(), 249);
+        let st = c.state();
+        assert_eq!(st["accounts"].as_array().unwrap().len(), 250);
+        assert_eq!(st["farming"], 0);
+    }
+
+    #[test]
+    fn account_status_is_reported_per_account() {
+        let (mut c, _) = core_for_test();
+        c.cfg.accounts = vec![entry("alice", true, vec![1, 2]), entry("bob", false, vec![9])];
+        c.cfg.account = "alice".into();
+        c.sync_workers();
+        let st = c.state();
+        let accs = st["accounts"].as_array().unwrap();
+        assert_eq!(accs[0]["active"], true);
+        assert_eq!(accs[0]["status"], "offline");
+        assert_eq!(accs[0]["games"], 2);
+        assert_eq!(accs[1]["farm"], false);
+        assert_eq!(accs[1]["status"], "offline");
+    }
+
+    #[test]
+    fn target_games_respects_the_32_and_31_caps_and_cards_priority() {
+        let (mut c, _) = core_for_test();
+        c.cfg.games = (1..=40).collect();
+        assert_eq!(c.target_games().len(), 32);
+        c.cfg.custom_name = "Metin 2".into();
+        assert_eq!(c.target_games().len(), 31, "the custom title takes one slot");
+        c.cfg.cards_mode = true;
+        assert_eq!(c.target_games().len(), 31, "no card list yet: fall back to the selection");
+        c.cards = vec![7, 8];
+        assert_eq!(c.target_games(), vec![7, 8], "card farming mode plays the games with drops left");
+    }
+
+    #[test]
+    fn finished_card_games_move_to_the_hours_list_when_enabled() {
+        let (mut c, _) = core_for_test();
+        c.cfg.games = vec![10];
+        c.cards = vec![1, 2, 3];
+        c.on_cards(vec![2, 3]);
+        assert_eq!(c.cfg.games, vec![10], "off by default");
+        assert_eq!(c.cards, vec![2, 3]);
+        c.cfg.cards_then_hours = true;
+        c.on_cards(vec![3]);
+        assert_eq!(c.cfg.games, vec![10, 2]);
+        // a full list (31 with a custom title) never overflows
+        c.cfg.custom_name = "x".into();
+        c.cfg.games = (100..131).collect();
+        c.on_cards(vec![]);
+        assert_eq!(c.cfg.games.len(), 31);
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn profiles_settings_and_account_commands_round_trip() {
+        let (mut c, events) = core_for_test();
+        c.cfg.accounts = vec![entry("alice", true, vec![1]), entry("bob", true, vec![2])];
+        c.cfg.account = "alice".into();
+        // selection is capped and clamped
+        c.handle(Cmd::Settings(json!({"games": (1..=60).collect::<Vec<u32>>(), "friendLimit": 9999, "schedStart": 99999, "stopAfter": 99999}))).await;
+        assert_eq!(c.cfg.games.len(), 32);
+        assert_eq!(c.cfg.friend_limit, 200);
+        assert_eq!(c.cfg.sched_start, 1439);
+        assert_eq!(c.cfg.stop_after, 1440);
+        // profiles
+        c.handle(Cmd::Settings(json!({"games": [5, 6]}))).await;
+        c.handle(Cmd::Profile { op: "save".into(), name: "Night".into() }).await;
+        c.handle(Cmd::Settings(json!({"games": [9]}))).await;
+        c.handle(Cmd::Profile { op: "load".into(), name: "Night".into() }).await;
+        assert_eq!(c.cfg.games, vec![5, 6]);
+        c.handle(Cmd::Profile { op: "del".into(), name: "Night".into() }).await;
+        assert!(c.cfg.profiles.is_empty());
+        // per-account farm switch + removing a background account
+        c.handle(Cmd::AccountFarm("bob".into(), false)).await;
+        assert!(!c.cfg.accounts.iter().find(|a| a.account == "bob").unwrap().farm);
+        c.handle(Cmd::RemoveAccount("bob".into())).await;
+        assert!(c.cfg.accounts.iter().all(|a| a.account != "bob") && c.workers.is_empty());
+        // unknown account switch is a harmless no-op
+        c.handle(Cmd::Switch("nobody".into())).await;
+        assert_eq!(c.cfg.account, "alice");
+        assert!(last(&events, "state").is_some(), "the UI is told about every change");
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn pin_flow_and_unlock() {
+        let (mut c, events) = core_for_test();
+        c.handle(Cmd::Pin { op: "set".into(), old: String::new(), pin: "12".into() }).await;
+        assert!(c.cfg.pin_hash.is_empty(), "too short");
+        c.handle(Cmd::Pin { op: "set".into(), old: String::new(), pin: "4821".into() }).await;
+        assert!(!c.cfg.pin_hash.is_empty());
+        c.handle(Cmd::Unlock("0000".into())).await;
+        assert_eq!(last(&events, "unlock").unwrap()["ok"], false);
+        c.handle(Cmd::Unlock("4821".into())).await;
+        assert_eq!(last(&events, "unlock").unwrap()["ok"], true);
+        c.handle(Cmd::Pin { op: "remove".into(), old: "1111".into(), pin: String::new() }).await;
+        assert!(!c.cfg.pin_hash.is_empty(), "needs the right PIN");
+        c.handle(Cmd::Pin { op: "remove".into(), old: "4821".into(), pin: String::new() }).await;
+        assert!(c.cfg.pin_hash.is_empty());
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn backup_export_import_keeps_secrets_out_and_login_in() {
+        let (mut c, _) = core_for_test();
+        c.cfg.account = "alice".into();
+        c.cfg.token_blob = "SECRET".into();
+        c.cfg.games = vec![730, 570];
+        c.handle(Cmd::Backup("export".into())).await;
+        let path = std::path::PathBuf::from(std::env::var("USERPROFILE").unwrap()).join("Documents").join("farmwhenIdontplay-backup.json");
+        let text = std::fs::read_to_string(&path).expect("backup written");
+        assert!(!text.contains("SECRET"));
+        c.cfg.games = vec![1];
+        c.handle(Cmd::Backup("import".into())).await;
+        assert_eq!(c.cfg.games, vec![730, 570]);
+        assert_eq!(c.cfg.token_blob, "SECRET", "login data is never replaced by an import");
+        assert_eq!(c.cfg.account, "alice");
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn signing_out_the_only_account_returns_to_the_login_screen() {
+        let (mut c, events) = core_for_test();
+        c.cfg.accounts = vec![entry("alice", true, vec![1])];
+        c.cfg.account = "alice".into();
+        c.cfg.games = vec![1];
+        c.handle(Cmd::Logout).await;
+        assert!(c.cfg.account.is_empty() && c.cfg.accounts.is_empty() && c.cfg.games.is_empty());
+        let st = last(&events, "state").unwrap();
+        assert_eq!(st["loggedIn"], false);
     }
 }

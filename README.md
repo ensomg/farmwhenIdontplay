@@ -18,6 +18,8 @@ A featherweight Windows tray app that farms Steam playtime and trading-card drop
 
 </div>
 
+<div align="center"><img src="docs/screenshot.jpg" width="760" alt="farmwhenIdontplay main window"></div>
+
 ---
 
 ## Features

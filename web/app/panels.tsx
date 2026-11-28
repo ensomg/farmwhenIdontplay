@@ -3,6 +3,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { LANGS } from './i18n';
 import { PinSettings } from './Lock';
+import { Dropdown, TimeField } from './ui';
 
 export type Stats = { games: Record<string, number>; today: number; week: number; days?: number[]; todayNum?: number };
 export type Inv = { total: number; games: { id: number; count: number }[] } | null;
@@ -34,9 +35,9 @@ function Section({ title, children, narrow }: { title: string; children: ReactNo
   );
 }
 
-export function SettingsPage({ st, send, quit, stats, inv, accent, setAccent, lang, setLang, t, onTour, onMini }: {
+export function SettingsPage({ st, send, quit, stats, inv, accent, setAccent, lang, setLang, t, onTour, onMini, onAddAccount }: {
   st: any; send: (o: any) => void; quit: () => void; stats: Stats; inv: Inv; accent: string; setAccent: (c: string) => void;
-  lang: string; setLang: (l: string) => void; t: T; onTour: () => void; onMini: () => void;
+  lang: string; setLang: (l: string) => void; t: T; onTour: () => void; onMini: () => void; onAddAccount: () => void;
 }) {
   const set = (v: any) => send({ c: 'settings', v });
   const [pname, setPname] = useState('');
@@ -76,15 +77,13 @@ export function SettingsPage({ st, send, quit, stats, inv, accent, setAccent, la
           <div className={'sw' + (st.schedOn ? ' on' : '')} />
         </div>
         <div className="row" style={{ opacity: st.schedOn ? 1 : 0.4, pointerEvents: st.schedOn ? 'auto' : 'none', marginBottom: 14 }}>
-          <input type="time" className="tin" value={toT(st.schedStart ?? 0)} onChange={e => set({ schedStart: fromT(e.target.value) })} />
+          <TimeField value={st.schedStart ?? 0} onChange={m => set({ schedStart: m })} />
           <span className="sub">→</span>
-          <input type="time" className="tin" value={toT(st.schedEnd ?? 0)} onChange={e => set({ schedEnd: fromT(e.target.value) })} />
+          <TimeField value={st.schedEnd ?? 0} onChange={m => set({ schedEnd: m })} />
         </div>
         <div className="row">
           <div style={{ flex: 1 }}><div className="ot">{t('Stop after a set time')}</div><div className="sub">{t('Stops once the chosen time has passed since starting.')}</div></div>
-          <select className="tin" value={st.stopAfter ?? 0} onChange={e => set({ stopAfter: +e.target.value })}>
-            {STOPS.map(v => <option key={v} value={v}>{v === 0 ? t('Off') : t('{n} h', { n: v / 60 })}</option>)}
-          </select>
+          <Dropdown value={st.stopAfter ?? 0} onChange={v => set({ stopAfter: Number(v) })} options={STOPS.map(v => ({ value: v, label: v === 0 ? t('Off') : t('{n} h', { n: v / 60 }) }))} />
         </div>
       </Section>
 
@@ -130,17 +129,22 @@ export function SettingsPage({ st, send, quit, stats, inv, accent, setAccent, la
       </Section>
 
       <Section title={t('Accounts')} narrow>
+        <div className="sub" style={{ marginBottom: 12 }}>{t('Every account farms at the same time with its own game list. Add as many as you like.')}</div>
         <div className="col">
           {(st.accounts || []).length === 0 && <div className="sub">{t('No saved accounts. Sign in with QR and it will appear here.')}</div>}
           {(st.accounts || []).map((a: any) => (
-            <div key={a.account} className="row" style={{ marginBottom: 0 }}>
-              <div style={{ flex: 1, color: '#fff' }}>{a.account} {a.active && <span className="pillst2">{t('active')}</span>}</div>
+            <div key={a.account} className="accrow">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ color: '#fff' }}>{a.account} {a.active && <span className="pillst2">{t('active')}</span>}</div>
+                <div className="sub"><span className={'dot ' + a.status} />{a.status === 'playing' ? t('Playing') : a.status === 'ready' ? t('Ready') : a.status === 'connecting' ? t('Connecting…') : t('Offline')} · {t('{n} games', { n: a.games })}</div>
+              </div>
+              <div className="check" onClick={() => send({ c: 'accountFarm', name: a.account, on: !a.farm })}><div className={'sw' + (a.farm ? ' on' : '')} /><span>{t('Farm')}</span></div>
               {!a.active && <button className="btn" onClick={() => send({ c: 'switch', name: a.account })}>{t('Switch')}</button>}
+              <button className="btn" style={{ color: '#ff8a80' }} onClick={() => send({ c: 'removeAccount', name: a.account })}>{t('Remove')}</button>
             </div>
           ))}
           <div className="row" style={{ marginBottom: 0 }}>
-            <button className="btn blue" onClick={() => send({ c: 'addAccount' })}>{t('Add account')}</button>
-            <button className="btn" disabled={!st.loggedIn} onClick={() => send({ c: 'logout' })}>{t('Sign out')}</button>
+            <button className="btn blue" onClick={onAddAccount}>{t('Add account')}</button>
           </div>
         </div>
       </Section>

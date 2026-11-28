@@ -239,7 +239,18 @@
 "PIN removed": "PIN kaldırıldı",
 "{n} new free packages found": "{n} yeni ücretsiz paket bulundu",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam “{shown}” gösteriyor, özel adın görünmüyor. Bu hesapta başka bir oturum büyük olasılıkla oynuyor — onu kapat (başka PC, telefon veya farm aracı).",
-"Could not get a web session": "Web oturumu alınamadı"
+"Could not get a web session": "Web oturumu alınamadı",
+"Cancel": "İptal",
+"{n} accounts farming": "{n} hesap farm yapıyor",
+"Every account farms at the same time with its own game list. Add as many as you like.": "Her hesap kendi oyun listesiyle aynı anda farm yapar. İstediğiniz kadar ekleyebilirsiniz.",
+"Playing": "Oynuyor",
+"Ready": "Hazır",
+"Offline": "Çevrimdışı",
+"Farm": "Farm",
+"Remove": "Kaldır",
+"Account connected: {account}": "Hesap bağlandı: {account}",
+"Account {account} could not connect: {e}": "{account} hesabı bağlanamadı: {e}",
+"Account {account} disconnected": "{account} hesabının bağlantısı kesildi"
 },
 "ar": {
 "Standby": "في الانتظار",
@@ -481,7 +492,18 @@
 "PIN removed": "تمت إزالة رمز PIN",
 "{n} new free packages found": "تم العثور على {n} حزمة مجانية جديدة",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "يعرض Steam «{shown}» بدلاً من اسمك المخصص. على الأرجح توجد جلسة أخرى على هذا الحساب تلعب الآن — أغلقها (جهاز كمبيوتر آخر أو هاتف أو أداة تشغيل).",
-"Could not get a web session": "تعذر الحصول على جلسة ويب"
+"Could not get a web session": "تعذر الحصول على جلسة ويب",
+"Cancel": "إلغاء",
+"{n} accounts farming": "{n} حسابات تجمع الساعات",
+"Every account farms at the same time with its own game list. Add as many as you like.": "تعمل كل الحسابات في الوقت نفسه بقائمة ألعاب خاصة بها. أضف ما شئت من الحسابات.",
+"Playing": "يلعب",
+"Ready": "جاهز",
+"Offline": "غير متصل",
+"Farm": "تجميع الساعات",
+"Remove": "إزالة",
+"Account connected: {account}": "تم ربط الحساب: {account}",
+"Account {account} could not connect: {e}": "تعذّر ربط الحساب {account}: {e}",
+"Account {account} disconnected": "تم قطع اتصال الحساب {account}"
 },
 "es": {
 "Standby": "En espera",
@@ -723,7 +745,18 @@
 "PIN removed": "PIN eliminado",
 "{n} new free packages found": "Se han encontrado {n} paquetes gratuitos nuevos",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam muestra “{shown}” en lugar de tu nombre personalizado. Es probable que otra sesión de esta cuenta esté jugando: ciérrala (otro PC, móvil o herramienta de farmeo).",
-"Could not get a web session": "No se pudo obtener una sesión web"
+"Could not get a web session": "No se pudo obtener una sesión web",
+"Cancel": "Cancelar",
+"{n} accounts farming": "{n} cuentas farmeando",
+"Every account farms at the same time with its own game list. Add as many as you like.": "Cada cuenta farmea al mismo tiempo con su propia lista de juegos. Añade todas las que quieras.",
+"Playing": "Jugando",
+"Ready": "Listo",
+"Offline": "Desconectado",
+"Farm": "Farmear",
+"Remove": "Quitar",
+"Account connected: {account}": "Cuenta conectada: {account}",
+"Account {account} could not connect: {e}": "No se pudo conectar la cuenta {account}: {e}",
+"Account {account} disconnected": "Cuenta {account} desconectada"
 },
 "fr": {
 "Standby": "En veille",
@@ -965,7 +998,18 @@
 "PIN removed": "PIN supprimé",
 "{n} new free packages found": "{n} nouveaux packages gratuits trouvés",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam affiche « {shown} » au lieu de votre nom personnalisé. Une autre session de ce compte joue probablement — fermez-la (autre PC, téléphone ou outil de farm).",
-"Could not get a web session": "Impossible d'obtenir une session web"
+"Could not get a web session": "Impossible d'obtenir une session web",
+"Cancel": "Annuler",
+"{n} accounts farming": "{n} comptes en farm",
+"Every account farms at the same time with its own game list. Add as many as you like.": "Chaque compte farme en même temps avec sa propre liste de jeux. Ajoutez-en autant que vous voulez.",
+"Playing": "En jeu",
+"Ready": "Prêt",
+"Offline": "Hors ligne",
+"Farm": "Farm",
+"Remove": "Retirer",
+"Account connected: {account}": "Compte connecté : {account}",
+"Account {account} could not connect: {e}": "Impossible de connecter le compte {account} : {e}",
+"Account {account} disconnected": "Compte {account} déconnecté"
 },
 "de": {
 "Standby": "Bereitschaft",
@@ -1207,7 +1251,18 @@
 "PIN removed": "PIN entfernt",
 "{n} new free packages found": "{n} neue kostenlose Pakete gefunden",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam zeigt „{shown}“ statt deines eigenen Namens. Wahrscheinlich spielt eine andere Sitzung dieses Kontos — beende sie (anderer PC, Handy oder Farm-Tool).",
-"Could not get a web session": "Web-Sitzung konnte nicht abgerufen werden"
+"Could not get a web session": "Web-Sitzung konnte nicht abgerufen werden",
+"Cancel": "Abbrechen",
+"{n} accounts farming": "{n} Konten farmen",
+"Every account farms at the same time with its own game list. Add as many as you like.": "Jedes Konto farmt gleichzeitig mit seiner eigenen Spieleliste. Füge beliebig viele hinzu.",
+"Playing": "Spielt",
+"Ready": "Bereit",
+"Offline": "Offline",
+"Farm": "Farmen",
+"Remove": "Entfernen",
+"Account connected: {account}": "Konto verbunden: {account}",
+"Account {account} could not connect: {e}": "Verbindung zu Konto {account} fehlgeschlagen: {e}",
+"Account {account} disconnected": "Konto {account} getrennt"
 },
 "pt": {
 "Standby": "Em espera",
@@ -1449,7 +1504,18 @@
 "PIN removed": "PIN removido",
 "{n} new free packages found": "{n} novos pacotes gratuitos encontrados",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "O Steam mostra “{shown}” em vez do seu nome personalizado. Provavelmente outra sessão desta conta está jogando — feche-a (outro PC, celular ou ferramenta de farm).",
-"Could not get a web session": "Não foi possível obter uma sessão web"
+"Could not get a web session": "Não foi possível obter uma sessão web",
+"Cancel": "Cancelar",
+"{n} accounts farming": "{n} contas farmando",
+"Every account farms at the same time with its own game list. Add as many as you like.": "Cada conta farma ao mesmo tempo, com sua própria lista de jogos. Adicione quantas quiser.",
+"Playing": "Jogando",
+"Ready": "Pronta",
+"Offline": "Offline",
+"Farm": "Farmar",
+"Remove": "Remover",
+"Account connected: {account}": "Conta conectada: {account}",
+"Account {account} could not connect: {e}": "Não foi possível conectar a conta {account}: {e}",
+"Account {account} disconnected": "Conta {account} desconectada"
 },
 "ru": {
 "Standby": "Ожидание",
@@ -1691,7 +1757,18 @@
 "PIN removed": "PIN-код удалён",
 "{n} new free packages found": "Найдено новых бесплатных пакетов: {n}",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam показывает «{shown}» вместо вашего собственного названия. Скорее всего, на этом аккаунте играет другая сессия — закройте её (другой ПК, телефон или программа для фарма).",
-"Could not get a web session": "Не удалось получить веб-сессию"
+"Could not get a web session": "Не удалось получить веб-сессию",
+"Cancel": "Отмена",
+"{n} accounts farming": "Аккаунтов в фарме: {n}",
+"Every account farms at the same time with its own game list. Add as many as you like.": "Каждый аккаунт фармит одновременно, со своим списком игр. Добавляйте сколько угодно.",
+"Playing": "Играет",
+"Ready": "Готов",
+"Offline": "Не в сети",
+"Farm": "Фарм",
+"Remove": "Удалить",
+"Account connected: {account}": "Аккаунт подключён: {account}",
+"Account {account} could not connect: {e}": "Не удалось подключить аккаунт {account}: {e}",
+"Account {account} disconnected": "Аккаунт {account} отключён"
 },
 "zh": {
 "Standby": "待机",
@@ -1933,7 +2010,18 @@
 "PIN removed": "PIN 已移除",
 "{n} new free packages found": "发现 {n} 个新的免费软件包",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam 显示的是“{shown}”，而不是你的自定义名称。该账号上可能有另一个会话正在游戏——请关闭它（其他电脑、手机或挂机工具）。",
-"Could not get a web session": "无法获取网页会话"
+"Could not get a web session": "无法获取网页会话",
+"Cancel": "取消",
+"{n} accounts farming": "{n} 个账号挂机中",
+"Every account farms at the same time with its own game list. Add as many as you like.": "每个账号都会使用各自的游戏列表同时挂机。可按需添加任意数量的账号。",
+"Playing": "游戏中",
+"Ready": "就绪",
+"Offline": "离线",
+"Farm": "挂机",
+"Remove": "移除",
+"Account connected: {account}": "账号已连接：{account}",
+"Account {account} could not connect: {e}": "账号 {account} 无法连接：{e}",
+"Account {account} disconnected": "账号 {account} 已断开连接"
 },
 "ja": {
 "Standby": "待機中",
@@ -2175,7 +2263,18 @@
 "PIN removed": "PINを削除しました",
 "{n} new free packages found": "新しい無料パッケージを{n}件見つけました",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam にはカスタム名ではなく「{shown}」が表示されています。このアカウントで別のセッションがプレイ中の可能性があります。閉じてください（別のPC、スマートフォン、放置ツールなど）。",
-"Could not get a web session": "Webセッションを取得できませんでした"
+"Could not get a web session": "Webセッションを取得できませんでした",
+"Cancel": "キャンセル",
+"{n} accounts farming": "{n} 件のアカウントが放置中",
+"Every account farms at the same time with its own game list. Add as many as you like.": "各アカウントは独自のゲーム一覧で同時に放置されます。必要な数だけ追加できます。",
+"Playing": "プレイ中",
+"Ready": "準備完了",
+"Offline": "オフライン",
+"Farm": "放置",
+"Remove": "削除",
+"Account connected: {account}": "アカウントに接続しました: {account}",
+"Account {account} could not connect: {e}": "アカウント {account} に接続できませんでした: {e}",
+"Account {account} disconnected": "アカウント {account} の接続が切断されました"
 },
 "ko": {
 "Standby": "대기",
@@ -2417,7 +2516,18 @@
 "PIN removed": "PIN이 제거되었습니다",
 "{n} new free packages found": "새 무료 패키지 {n}개를 찾았습니다",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam에 사용자 지정 이름 대신 “{shown}”이(가) 표시됩니다. 이 계정에서 다른 세션이 플레이 중일 가능성이 큽니다. 닫아 주세요(다른 PC, 휴대폰 또는 파밍 도구).",
-"Could not get a web session": "웹 세션을 가져오지 못했습니다"
+"Could not get a web session": "웹 세션을 가져오지 못했습니다",
+"Cancel": "취소",
+"{n} accounts farming": "{n}개 계정 파밍 중",
+"Every account farms at the same time with its own game list. Add as many as you like.": "모든 계정이 자체 게임 목록으로 동시에 파밍해요. 원하는 만큼 추가할 수 있어요.",
+"Playing": "플레이 중",
+"Ready": "준비됨",
+"Offline": "오프라인",
+"Farm": "파밍",
+"Remove": "삭제",
+"Account connected: {account}": "계정 연결됨: {account}",
+"Account {account} could not connect: {e}": "{account} 계정을 연결하지 못했어요: {e}",
+"Account {account} disconnected": "{account} 계정 연결이 끊어졌어요"
 },
 "it": {
 "Standby": "Standby",
@@ -2659,6 +2769,17 @@
 "PIN removed": "PIN rimosso",
 "{n} new free packages found": "Trovati {n} nuovi pacchetti gratuiti",
 "Steam shows “{shown}” instead of your custom name. Another session on this account is probably playing — close it (other PC, phone or farming tool).": "Steam mostra “{shown}” invece del tuo nome personalizzato. Probabilmente un'altra sessione di questo account sta giocando: chiudila (altro PC, telefono o strumento di farm).",
-"Could not get a web session": "Impossibile ottenere una sessione web"
+"Could not get a web session": "Impossibile ottenere una sessione web",
+"Cancel": "Annulla",
+"{n} accounts farming": "{n} account in farming",
+"Every account farms at the same time with its own game list. Add as many as you like.": "Tutti gli account girano contemporaneamente, ciascuno con la propria lista di giochi. Aggiungine quanti ne vuoi.",
+"Playing": "In gioco",
+"Ready": "Pronto",
+"Offline": "Offline",
+"Farm": "Farm",
+"Remove": "Rimuovi",
+"Account connected: {account}": "Account connesso: {account}",
+"Account {account} could not connect: {e}": "Impossibile connettere l'account {account}: {e}",
+"Account {account} disconnected": "Account {account} disconnesso"
 }
 }

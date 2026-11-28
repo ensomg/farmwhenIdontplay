@@ -1,5 +1,6 @@
 'use client'
 import './LibraryTools.css'
+import { Dropdown } from './ui';
 
 export type Game = { id: number; name: string; min: number }
 export type View = { filter: 'all' | 'sel' | 'unplayed' | 'cards'; sort: 'name' | 'most' | 'least' }
@@ -65,15 +66,15 @@ export function LibraryTools(props: {
           </button>
         ))}
       </div>
-      <select
-        className="tin"
+      <Dropdown
         value={view.sort}
-        onChange={e => setView({ ...view, sort: e.target.value as View['sort'] })}
-      >
-        <option value="name">{t('Name')}</option>
-        <option value="most">{t('Most played')}</option>
-        <option value="least">{t('Least played')}</option>
-      </select>
+        onChange={v => setView({ ...view, sort: v as View['sort'] })}
+        options={[
+          { value: 'name', label: t('Name') },
+          { value: 'most', label: t('Most played') },
+          { value: 'least', label: t('Least played') },
+        ]}
+      />
       <div className="lt-act">
         <button type="button" className="btn" disabled={!firstIds.length || sameAsSel(firstIds)} onClick={() => onSelect(firstIds)}>
           {t('Select first {n}', { n: cap })}

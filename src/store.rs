@@ -15,8 +15,14 @@ pub struct Profile {
     pub games: Vec<u32>,
 }
 
+fn yes() -> bool {
+    true
+}
+
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub struct AccountEntry {
+    #[serde(default = "yes")]
+    pub farm: bool, // farm this account in the background
     pub account: String,
     pub token_blob: String,
     pub games: Vec<u32>,

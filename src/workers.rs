@@ -207,4 +207,40 @@ mod tests {
         assert_eq!(Worker::backoff(3), Duration::from_secs(90));
         assert_eq!(Worker::backoff(100), Duration::from_secs(600));
     }
+
+    /// Real Steam: log the saved account in as a background worker, listen, and open a second parallel session.
+    /// Sends only an EMPTY games list, so the profile status is not touched.
+    /// Run with: cargo test live_worker -- --ignored --nocapture
+    #[tokio::test(flavor = "current_thread")]
+    #[ignore]
+    async fn live_worker_pipeline_with_two_parallel_sessions() {
+        let cfg = crate::store::Config::load();
+        let token = crate::store::unprotect(&cfg.token_blob).and_then(|b| String::from_utf8(b).ok()).expect("no saved token");
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        spawn_login(tx.clone(), cfg.account.clone(), token.clone());
+        spawn_login(tx.clone(), cfg.account.clone(), token.clone());
+        let mut conns = vec![];
+        for _ in 0..2 {
+            match tokio::time::timeout(Duration::from_secs(25), rx.recv()).await.expect("login timed out").unwrap() {
+                WEvt::Connected(a, c) => {
+                    assert_eq!(a, cfg.account);
+                    conns.push(c);
+                }
+                WEvt::Failed(_, e) => panic!("worker login failed: {e}"),
+                _ => panic!("unexpected event"),
+            }
+        }
+        println!("two parallel sessions connected: {}", conns.len());
+        let handle = spawn_listener(&conns[0], cfg.account.clone(), tx.clone());
+        for c in &conns {
+            persona_online(c).await;
+            c.send(games_message("", &[])).await.unwrap();
+        }
+        match tokio::time::timeout(Duration::from_secs(15), rx.recv()).await {
+            Ok(Some(WEvt::Blocked(a, b))) => println!("listener got PlayingSessionState for {a}: blocked={b}"),
+            other => println!("listener event: {}", if other.is_ok() { "other" } else { "none within 15s" }),
+        }
+        handle.abort();
+        assert_eq!(conns.len(), 2);
+    }
 }

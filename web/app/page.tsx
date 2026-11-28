@@ -8,6 +8,7 @@ import { LibraryTools, viewGames, defaultView, View } from './LibraryTools';
 import { Tour } from './Tour';
 import { LockScreen } from './Lock';
 import { WeekChart } from './WeekChart';
+import { Dropdown } from './ui';
 
 type Game = { id: number; name: string; min: number };
 type Card = { id: number; name: string; drops: number };
@@ -109,6 +110,7 @@ export default function Page() {
   const [unlocked, setUnlocked] = useState(false);
   const [lockErr, setLockErr] = useState(false);
   const [tour, setTour] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [verified, setVerified] = useState<boolean | null>(null);
   const [qr, setQr] = useState<{ svg: string; state: 'wait' | 'scanned' | 'err'; msg?: string }>({ svg: '', state: 'wait' });
   const init = useRef(false);
@@ -190,11 +192,12 @@ export default function Page() {
   }, [st.loggedIn, st.connecting]);
   const [qrTry, setQrTry] = useState(0);
   useEffect(() => {
-    if (!needLogin || mode !== 'qr') return;
+    if (!(needLogin || adding) || mode !== 'qr') return;
     setQr({ svg: '', state: 'wait' });
     send({ c: 'qrStart' });
     return () => send({ c: 'qrCancel' });
-  }, [needLogin, mode, qrTry]);
+  }, [needLogin, adding, mode, qrTry]);
+  useEffect(() => { setAdding(false); }, [st.account]);
 
   useEffect(() => {
     if (!st.active) return;
@@ -282,12 +285,13 @@ export default function Page() {
 
         <div className="page" key={tab === 'lib' ? 'lib' : 'p'}>
           <AnimatePresence mode="wait">
-            {!st.loggedIn && tab !== 'lib' && tab !== 'settings' ? (
+            {((!st.loggedIn && tab !== 'lib' && tab !== 'settings') || adding) ? (
               <motion.div key="login" className="login" {...pageAnim}>
                 <div className="card">
                   <div style={{ marginBottom: 16 }}><Logo size={44} /></div>
                   <h1 style={{ fontSize: 26, fontWeight: 300, color: '#fff', marginBottom: 4 }}>{t('Connect your Steam account')}</h1>
                   <p className="sub" style={{ marginBottom: 16 }}>{t('Session data is stored encrypted on this PC only (Windows DPAPI).')}</p>
+                  {adding && <button className="btn" style={{ marginBottom: 16 }} onClick={() => setAdding(false)}>{t('Cancel')}</button>}
                   <div className="seg" style={{ marginBottom: 18, width: 'max-content' }}>
                     {([['qr', 'QR code'], ['pw', 'Password']] as const).map(([k, l]) => (
                       <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>
@@ -331,6 +335,7 @@ export default function Page() {
                   </AnimatePresence>
                   <div className="in">
                     <span className={'tag ' + tagCls}><i />{label}</span>
+                    {(st.farming ?? 0) > 1 && <span className="sub">{t('{n} accounts farming', { n: st.farming })}</span>}
                     <h2>{t('Welcome, {name}', { name: st.account })}</h2>
                     {st.active ? <div className="timer">{fmt(secs)}</div> : <p className="sub" style={{ maxWidth: 440 }}>{t('Pauses when the Steam window is focused or a real game starts, resumes afterwards.')}</p>}
                     <div className="stack">
@@ -392,10 +397,7 @@ export default function Page() {
                 <div className="tools">
                   <div className="search"><svg viewBox="0 0 24 24"><path d={I.search} /></svg><input type="text" placeholder={t('Search games…')} value={q} onChange={e => setQ(e.target.value)} /></div>
                   {(st.profiles || []).length > 0 && (
-                    <select className="tin" value="" onChange={e => e.target.value && send({ c: 'profile', op: 'load', name: e.target.value })}>
-                      <option value="">{t('Load profile…')}</option>
-                      {(st.profiles || []).map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
-                    </select>
+                    <Dropdown value={''} placeholder={t('Load profile…')} options={(st.profiles || []).map(p => ({ value: p.name, label: p.name }))} onChange={v => send({ c: 'profile', op: 'load', name: String(v) })} />
                   )}
                   <LibraryTools view={view} setView={setView} shown={shown} sel={sel} cap={cap} onSelect={ids => { setSel(new Set(ids)); send({ c: 'settings', v: { games: ids } }); }} t={t} />
                 </div>
@@ -449,7 +451,7 @@ export default function Page() {
               </motion.div>
             ) : tab === 'settings' ? (
               <motion.div key="settings" {...pageAnim}>
-                <SettingsPage st={st} send={send} quit={() => win('quit')} stats={stats} inv={inv} accent={accent} setAccent={setAccent} lang={lang} setLang={setLang} t={t} onTour={() => setTour(true)} onMini={() => win('mini')} />
+                <SettingsPage st={st} send={send} quit={() => win('quit')} stats={stats} inv={inv} accent={accent} setAccent={setAccent} lang={lang} setLang={setLang} t={t} onTour={() => setTour(true)} onMini={() => win('mini')} onAddAccount={() => { setAdding(true); setMode('qr'); setTab('home'); }} />
               </motion.div>
             ) : (
               <motion.div key="friends" {...pageAnim}>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>farmwhenIdontplay — Steam hours &amp; card farming while you're away</title>
+<meta name="description" content="A tiny Windows tray app that farms Steam hours and trading-card drops only when you're not playing. Encrypted session, PIN lock, 13 languages.">
+<meta name="theme-color" content="#0b1118">
+<link rel="icon" href="icon.png">
+<meta property="og:title" content="farmwhenIdontplay">
+<meta property="og:description" content="Farm Steam hours and card drops only when you're not playing. Lightweight, private, native Windows.">
+<meta property="og:image" content="https://ensomg.github.io/farmwhenIdontplay/icon.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="glow"></div>
+<nav>
+  <b><img src="icon.png" alt="">farmwhenIdontplay</b>
+  <a class="l" href="#features">Features</a><a class="l" href="#how">How it works</a><a class="l" href="#privacy">Privacy</a>
+  <a class="btn p" href="https://github.com/ensomg/farmwhenIdontplay/releases/latest">Download</a>
+</nav>
+
+<header class="hero wrap">
+  <span class="pill">Native Windows · Rust · Open source</span>
+  <h1>Your Steam library<br><span>works while you don't.</span></h1>
+  <p class="sub">A featherweight tray app that farms playtime and trading-card drops the moment you step away — and gets out of the way the moment you come back.</p>
+  <div class="cta">
+    <a class="btn p" href="https://github.com/ensomg/farmwhenIdontplay/releases/latest">⬇ Download for Windows</a>
+    <a class="btn s" href="https://github.com/ensomg/farmwhenIdontplay">★ View on GitHub</a>
+  </div>
+  <p class="meta">Windows 10/11 · Free · No admin rights needed</p>
+
+  <div class="app rv" aria-hidden="true">
+    <div class="bar"><i></i><i></i><i></i></div>
+    <div class="body">
+      <div class="card"><small>Status</small><div class="st" style="margin-top:8px"><span class="dot"></span>Farming — 6 games</div><div class="chart"><i style="--h:30%"></i><i style="--h:55%"></i><i style="--h:40%"></i><i style="--h:80%"></i><i style="--h:65%"></i><i style="--h:95%"></i><i style="--h:50%"></i></div></div>
+      <div class="card"><small>Today</small><div class="n">14.5 h</div><small>game-hours · last 7 days 71 h</small></div>
+      <div class="games"><span>Team Fortress 2 <b>3 cards</b></span><span>Portal 2 <b>2 cards</b></span><span>Dota 2</span><span>Counter-Strike 2</span><span>+2 more</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="features"><div class="wrap">
+  <div class="rv"><div class="k">Features</div><h2>Everything you need.<br>Nothing you don't.</h2><p class="lead">Built natively in Rust with an embedded WebView UI — no Electron, no background bloat.</p></div>
+  <div class="grid">
+    <div class="f rv"><div class="ic">🎮</div><h3>Smart pause</h3><p>Pauses automatically when Steam is focused or a real game starts, and resumes right after.</p></div>
+    <div class="f rv"><div class="ic">🃏</div><h3>Card farming mode</h3><p>Picks games with card drops left and rescans every 30 minutes — fully hands-off.</p></div>
+    <div class="f rv"><div class="ic">🕒</div><h3>Farming hours</h3><p>Set a weekly schedule so it only runs when you want it to.</p></div>
+    <div class="f rv"><div class="ic">📱</div><h3>QR sign-in</h3><p>Scan with Steam Mobile — no password typing. Classic login with Steam Guard is supported too.</p></div>
+    <div class="f rv"><div class="ic">🔒</div><h3>PIN lock</h3><p>Protect the app with a 4–8 digit PIN so nobody else can touch your farm.</p></div>
+    <div class="f rv"><div class="ic">📊</div><h3>Weekly stats</h3><p>Today's and last-7-days game-hours at a glance, plus a live activity log.</p></div>
+    <div class="f rv"><div class="ic">🎁</div><h3>Free packages</h3><p>Add free packages to your account with a safe delay between each request.</p></div>
+    <div class="f rv"><div class="ic">🪟</div><h3>Tray + mini widget</h3><p>Lives in the system tray, starts with Windows and keeps the PC awake while farming.</p></div>
+    <div class="f rv"><div class="ic">🌍</div><h3>12+ languages</h3><p>English, Türkçe, Deutsch, Español, Français, Italiano, Português, Русский, 日本語, 한국어, 中文, العربية.</p></div>
+  </div>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <div class="rv"><div class="k">How it works</div><h2>Three steps. Then forget it.</h2></div>
+  <div class="steps">
+    <div class="rv"><h3>Install</h3><p>Run the installer or unzip the portable package. Per-user, no admin rights.</p></div>
+    <div class="rv"><h3>Sign in</h3><p>Scan the QR code with Steam Mobile. Pick games or enable card farming.</p></div>
+    <div class="rv"><h3>Walk away</h3><p>Close to tray. It farms while you're idle and steps aside when you play.</p></div>
+  </div>
+</div></section>
+
+<section id="privacy"><div class="wrap">
+  <div class="rv"><div class="k">Privacy first</div><h2>Your account stays on your PC.</h2>
+  <p class="lead">Session data is stored encrypted with Windows DPAPI and never leaves your machine. No telemetry, no accounts, no servers of ours — the source is open for you to audit.</p></div>
+  <div class="tags rv"><span>🔐 DPAPI-encrypted session</span><span>🚫 No telemetry</span><span>📖 Open source</span><span>🪶 Tiny native binary</span></div>
+  <p class="warn rv">⚠ Hour boosting and bulk free packages may violate the Steam Subscriber Agreement. Use at your own risk. This project is not affiliated with Valve.</p>
+</div></section>
+
+<section class="final"><div class="wrap"><div class="box rv">
+  <h2>Let your library earn its keep.</h2>
+  <p class="lead" style="margin:0 auto 30px">Free, open source and ready in under a minute.</p>
+  <a class="btn p" href="https://github.com/ensomg/farmwhenIdontplay/releases/latest">⬇ Download latest release</a>
+</div></div></section>
+
+<footer><div class="wrap"><span>© farmwhenIdontplay · MIT License</span><span><a href="https://github.com/ensomg/farmwhenIdontplay">GitHub</a> · <a href="https://github.com/ensomg/farmwhenIdontplay/issues">Issues</a> · <a href="https://github.com/ensomg/farmwhenIdontplay/releases">Releases</a></span></div></footer>
+<script src="script.js"></script>
+</body>
+</html>

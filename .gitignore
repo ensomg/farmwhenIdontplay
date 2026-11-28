@@ -1,0 +1,9 @@
+/target
+/dist/stage
+web/node_modules
+web/.next
+web/export
+web/out
+web/*.tsbuildinfo
+installer/out
+/dist

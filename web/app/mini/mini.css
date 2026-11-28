@@ -1,0 +1,19 @@
+html:has(body.mini-body), body.mini-body { background: transparent !important; overflow: hidden !important; }
+body.mini-body #root { background: transparent !important; }
+.mini-root { position: fixed; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; background: rgba(14,22,32,.92); border: 1px solid rgba(255,255,255,.13); border-radius: 14px; overflow: hidden; color: #dfe8f0; font: 12px/1.3 system-ui, Segoe UI, sans-serif; user-select: none; }
+.mini-head { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 10px; background: rgba(255,255,255,.04); cursor: grab; flex: none; }
+.mini-dot { width: 7px; height: 7px; border-radius: 50%; background: #5b6b7a; flex: none; }
+.mini-dot.on { background: #a4d007; box-shadow: 0 0 6px #a4d007; }
+.mini-dot.wait { background: #66c0f4; }
+.mini-title { flex: 1; font-size: 11px; color: #8fa3b5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-ib { all: unset; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 6px; color: #8fa3b5; cursor: pointer; font-size: 12px; }
+.mini-ib:hover { background: rgba(255,255,255,.1); color: #fff; }
+.mini-body-row { flex: 1; display: flex; align-items: center; gap: 10px; padding: 6px 12px; min-height: 0; }
+.mini-info { flex: 1; min-width: 0; }
+.mini-time { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .5px; color: #8fa3b5; }
+.mini-time.on { color: #a4d007; }
+.mini-status { color: #66c0f4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-games { color: #8fa3b5; font-size: 11px; }
+.mini-btn { all: unset; box-sizing: border-box; padding: 7px 14px; border-radius: 9px; background: #66c0f4; color: #0b1620; font-weight: 700; cursor: pointer; }
+.mini-btn.stop { background: rgba(255,255,255,.12); color: #dfe8f0; }
+.mini-btn:disabled { opacity: .4; cursor: default; }

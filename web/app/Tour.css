@@ -1,0 +1,10 @@
+.tour-back{position:fixed;inset:0;z-index:80;background:rgba(5,9,14,.72);backdrop-filter:blur(4px);display:grid;place-items:center;padding:24px}
+.tour-card{width:min(440px,100%);text-align:start}
+.tour-card h2{margin:0 0 8px;font-size:20px;color:var(--hi)}
+.tour-card p{margin:0;font-size:14px;line-height:1.55;color:var(--fg)}
+.tour-body{min-height:120px;overflow:hidden}
+.tour-dots{display:flex;gap:6px;justify-content:center;margin:18px 0}
+.tour-dot{width:7px;height:7px;border-radius:99px;background:var(--line2);transition:width .25s,background .25s}
+.tour-dot.on{width:20px;background:var(--blue)}
+.tour-actions{display:flex;gap:8px;align-items:center}
+.tour-actions .grow{flex:1}
